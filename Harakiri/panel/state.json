@@ -1,0 +1,32 @@
+{
+  "status": "stopped",
+  "pid": null,
+  "args": {
+    "target": "1F3JRMWudBaj48EhwcHDdpeuy2jwACNxjP",
+    "range": "200000000000:3fffffffffff",
+    "batch": "1024",
+    "jobs": "87040",
+    "maxbatch": "200",
+    "sections": "3",
+    "gpui": "0,1,2",
+    "ckptEvery": "30",
+    "checkpoint": ".",
+    "out": "found.txt",
+    "fresh": "false",
+    "warmup": "",
+    "iters": "",
+    "verbose": "false"
+  },
+  "cmdLine": ".\\harakiri_sweep.exe --chunks --batch 1024 --jobs 87040 --range 200000000000:3fffffffffff --target 1F3JRMWudBaj48EhwcHDdpeuy2jwACNxjP --maxbatch 200 --out found.txt --sections 3 --gpui 0,1,2 --ckpt-every 30 --checkpoint . --fresh --verbose",
+  "startedAt": 1797858484510,
+  "stoppedAt": 1797858501446,
+  "exitCode": 1,
+  "stopping": true,
+  "resumeInfo": null,
+  "foundTxt": null,
+  "powerLimit": {
+    "gpui": "0,1,2",
+    "watts": 489,
+    "applied": true
+  }
+}
