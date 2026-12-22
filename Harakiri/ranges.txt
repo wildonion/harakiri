@@ -1,5 +1,5 @@
 ---------------------------------
-509 ✅ ......
+509 ✅
 .\harakiri_sweep.exe --chunks --batch 1024 --jobs 87040 --range 7FF7F4000000000000:+1125899906842624 --target 1PWo3JeB9jrGwfHDNpdGK54CRas7fsVzXU --maxbatch 200 --sections 3 --gpui 0,1,2 --ckpt-every 30 --checkpoint C:\Users\Administrator\Desktop\wildonion\ 
 ---------------------------------
 510 ✅
@@ -8,10 +8,10 @@
 511 ✅
 .\harakiri_sweep.exe --chunks --batch 1024 --jobs 87040 --range 7FF7FC000000000000:+1125899906842624 --target 1PWo3JeB9jrGwfHDNpdGK54CRas7fsVzXU --maxbatch 200 --sections 3 --gpui 0,1,2 --ckpt-every 30 --checkpoint C:\Users\Administrator\Desktop\wildonion\ 
 ---------------------------------
-512 ✅ ......
+512 ✅
 .\harakiri_sweep.exe --chunks --batch 1024 --jobs 87040 --range 7FF800000000000000:+1125899906842624 --target 1PWo3JeB9jrGwfHDNpdGK54CRas7fsVzXU --maxbatch 200 --sections 3 --gpui 0,1,2 --ckpt-every 30 --checkpoint C:\Users\Administrator\Desktop\wildonion\ 
 ---------------------------------
-513 ✅ ......
+513 ✅
 .\harakiri_sweep.exe --chunks --batch 1024 --jobs 87040 --range 7FF804000000000000:+1125899906842624 --target 1PWo3JeB9jrGwfHDNpdGK54CRas7fsVzXU --maxbatch 200 --sections 3 --gpui 0,1,2 --ckpt-every 30 --checkpoint C:\Users\Administrator\Desktop\wildonion\ 
 ---------------------------------
 514
