@@ -57,6 +57,46 @@ export default function Controls({ form, setForm, snap, onStart, onStop, busy, e
     } catch (e) { setPwrMsg('✖ ' + e.message); }
   }
 
+  // ---- pack generator: fills the Range field with a puzzle-71 top-region pack ----
+  const [packNum, setPackNum] = useState('1023');
+  const [packStep, setPackStep] = useState('50');   // "50" → 2^50 keys (or "2^40", decimal, 0x…)
+  const [packDir, setPackDir] = useState('asc');    // 'asc' = from start · 'desc' = from end
+  const [packBusy, setPackBusy] = useState(false);
+  const [packMsg, setPackMsg] = useState(null);     // { ok: bool, text }
+
+  // same rules as the server: "50"/"2^50"/"2**50" → 2^N keys · large decimal / 0x hex → literal
+  function parseStepBig(s) {
+    const t = String(s ?? '').trim();
+    if (!t) return null;
+    let m;
+    if ((m = t.match(/^2\s*\*{1,2}\s*(\d+)$/i))) return 2n ** BigInt(m[1]);
+    if (/^0x[0-9a-f]+$/i.test(t)) { try { const v = BigInt(t); return v > 0n ? v : null; } catch { return null; } }
+    if (/^\d+$/.test(t)) {
+      const n = Number(t);
+      if (Number.isSafeInteger(n) && n < 64) return 2n ** BigInt(n);
+      try { const v = BigInt(t); return v > 0n ? v : null; } catch { return null; }
+    }
+    return null;
+  }
+  const REGION_SIZE = 2n ** 60n;
+  const effStep = parseStepBig(packStep);
+  const maxPack = effStep ? (REGION_SIZE + effStep - 1n) / effStep - 1n : null;   // ceil(size/step)-1
+
+  async function generatePack() {
+    if (!effStep) { setPackMsg({ ok: false, text: 'bad step — try "50" (=2^50), "2^40", or a key count' }); return; }
+    const n = parseInt(packNum, 10);
+    if (!Number.isInteger(n) || n < 0) { setPackMsg({ ok: false, text: 'pack must be ≥ 0' }); return; }
+    setPackBusy(true);
+    try {
+      const r = await api(`/packs?pack=${n}&step=${encodeURIComponent(packStep)}&dir=${packDir}`);
+      if (!r.packs || !r.packs.length) { setPackMsg({ ok: false, text: r.error || 'generate failed' }); return; }
+      const p = r.packs[0];
+      setForm({ ...form, range: p.range });   // ← updates the Range (from address) field above
+      setPackMsg({ ok: true, text: `✓ pack ${p.pack}/${r.maxPack} (${packDir === 'asc' ? 'from start' : 'from end'}) → range updated` });
+    } catch (e) { setPackMsg({ ok: false, text: e.message || 'generate failed' }); }
+    finally { setPackBusy(false); }
+  }
+
   // warn when checkpoints exist but current form differs from the run that made them
   let mismatchWarn = false;
   if (ckptFiles.length && lastArgs && !running) {
@@ -72,7 +112,32 @@ export default function Controls({ form, setForm, snap, onStart, onStop, busy, e
 
       <div className="form-grid">
         <F wide label="Wallet address / target" k="target" form={form} set={setForm} placeholder="1... or hex160" />
-        <F wide label="Range (START:END hex, START:+COUNT)" k="range" form={form} set={setForm} placeholder="200000000000:3fffffffffff" />
+        <F wide label="Range (START:END hex, START:+COUNT)" k="range" form={form}
+           set={(f) => { if (packMsg?.ok) setPackMsg(null); setForm(f); }} placeholder="200000000000:3fffffffffff" />
+        <div className="field wide">
+          <label>Packs — fills Range above · region [2^71−2^60, 2^71)</label>
+          <div className="packrow">
+            <input type="number" min="0" step="1" value={packNum} title="Pack #" aria-label="Pack number"
+                   onChange={(e) => setPackNum(e.target.value)}
+                   onKeyDown={(e) => { if (e.key === 'Enter') generatePack(); }} />
+            <span className="pk-lab">step</span>
+            <input className="pk-stepin" value={packStep} placeholder='50 = 2^50 keys' title='Keys per pack — "50", "2^40", decimal or 0x hex' aria-label="Step size"
+                   onChange={(e) => setPackStep(e.target.value)}
+                   onKeyDown={(e) => { if (e.key === 'Enter') generatePack(); }} />
+            <div className="pk-dir">
+              <button type="button" className={packDir === 'asc' ? 'on' : ''} onClick={() => setPackDir('asc')}>from start</button>
+              <button type="button" className={packDir === 'desc' ? 'on' : ''} onClick={() => setPackDir('desc')}>from end</button>
+            </div>
+            <button className="big btn-sched" disabled={busy || packBusy} onClick={generatePack}>⚙ Generate pack</button>
+            {packMsg?.ok && <span className="packmsg">{packMsg.text}</span>}
+          </div>
+          <div className={'pk-hint' + (effStep ? '' : ' bad')}>
+            {effStep
+              ? `step = ${effStep.toString()} keys · packs 0..${maxPack} (${packDir === 'asc' ? 'from start ↑' : 'from end ↓'})`
+              : 'bad step — try "50" (=2^50), "2^40", or a key count'}
+          </div>
+        </div>
+        {packMsg && !packMsg.ok && <div className="warnbar errbar">✖ {packMsg.text}</div>}
         <F label="Batch" k="batch" form={form} set={setForm} />
         <F label="Jobs (threads)" k="jobs" form={form} set={setForm} />
         <F label="Maxbatch" k="maxbatch" form={form} set={setForm} />

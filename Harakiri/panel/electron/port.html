@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --cyan:#22d3ee; --gold:#fcd34d; --dim:#5b6b82; --txt:#dbe7f4; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: radial-gradient(120% 120% at 50% 0%, #0c1424 0%, #070b13 60%);
+    color: var(--txt); font-family: "Segoe UI", system-ui, sans-serif;
+    display: flex; align-items: center; justify-content: center; user-select: none;
+  }
+  .card { width: 82%; text-align: center; }
+  .logo { font-size: 19px; letter-spacing: 4px; margin-bottom: 4px; }
+  .logo b { color: #fff; } .logo span { color: var(--cyan); font-weight: 400; }
+  .sub { font-size: 11px; color: var(--dim); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 26px; }
+  label { display: block; font-family: Consolas, monospace; font-size: 12px; color: var(--dim); margin-bottom: 8px; text-align: left; padding-left: 4px; }
+  input {
+    width: 100%; background: rgba(4,8,16,.75); border: 1px solid rgba(94,234,212,.25); color: var(--txt);
+    border-radius: 10px; padding: 12px 14px; font-family: Consolas, monospace; font-size: 20px; text-align: center; outline: none;
+  }
+  input:focus { border-color: rgba(34,211,238,.6); box-shadow: 0 0 18px rgba(34,211,238,.25); }
+  .btns { display: flex; gap: 10px; margin-top: 20px; }
+  button {
+    flex: 1; padding: 11px 0; border-radius: 10px; cursor: pointer; font-size: 13px; letter-spacing: 1px;
+    background: rgba(94,234,212,.06); border: 1px solid rgba(94,234,212,.25); color: var(--txt);
+  }
+  button.primary { color: #062a33; background: linear-gradient(180deg, #22d3ee, #0ea5b7); border-color: #22d3ee; font-weight: 700; }
+  button:hover { filter: brightness(1.15); }
+  .status { margin-top: 16px; min-height: 18px; font-family: Consolas, monospace; font-size: 11px; color: var(--gold); }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo"><b>HARAKIRI</b> <span>// PANEL</span></div>
+    <div class="sub">desktop app</div>
+    <label for="port">server port (firewall rule is opened automatically)</label>
+    <input id="port" type="number" min="1" max="65535" value="8787" />
+    <div class="btns">
+      <button onclick="window.__cancel()">Cancel</button>
+      <button class="primary" onclick="window.__pick()">Start</button>
+    </div>
+    <div class="status" id="status"></div>
+  </div>
+<script>
+  window.__setPort = (p) => { document.getElementById('port').value = p; };
+  window.__pick    = () => window.hp.pick(document.getElementById('port').value);
+  window.__cancel  = () => window.hp.cancel();
+  document.getElementById('port').addEventListener('keydown', (e) => { if (e.key === 'Enter') window.__pick(); });
+  window.hp.onStatus((t) => { document.getElementById('status').textContent = t; });
+</script>
+</body>
+</html>

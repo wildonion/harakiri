@@ -3,18 +3,33 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "description": "Desktop app for the harakiri_sweep puzzle-71 panel",
+  "author": "wildonion",
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "com.wildonion.harakiripanel",
+    "productName": "Harakiri Panel",
+    "artifactName": "HarakiriPanel.exe",
+    "directories": { "output": "dist" },
+    "files": ["electron/**/*", "server.js", "public/**"],
+    "win": { "target": "portable" }
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "start": "node server.js"
+    "start": "node server.js",
+    "app": "electron .",
+    "dist": "npm run build && electron-builder --win portable"
   },
   "dependencies": {
-    "express": "^4.21.2",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "express": "^4.21.2"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
     "vite": "^5.4.11"
   }
 }

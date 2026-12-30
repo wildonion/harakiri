@@ -6,6 +6,7 @@ import LineChart from './components/LineChart.jsx';
 import ProgressRing from './components/ProgressRing.jsx';
 import GpuCard, { GPU_COLORS } from './components/GpuCard.jsx';
 import Controls, { DEFAULTS } from './components/Controls.jsx';
+import Scheduler from './components/Scheduler.jsx';
 import LogConsole from './components/LogConsole.jsx';
 
 const fmtKeys = (v) => {
@@ -191,9 +192,12 @@ export default function App() {
           </div>
         </div>
 
-        {/* ---------- controls + log ---------- */}
+        {/* ---------- controls + scheduler + log ---------- */}
         <div className="grid bottom-row">
           <Controls form={form} setForm={setFormTouched} snap={snap} onStart={onStart} onStop={onStop} busy={busy} err={err} />
+          <Scheduler snap={snap} form={form} />
+        </div>
+        <div className="grid" style={{ marginTop: 14 }}>
           <LogConsole log={snap?.log || []} />
         </div>
       </div>

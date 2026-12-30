@@ -1,0 +1,34 @@
+[
+  {
+    "id": 1,
+    "kind": "once",
+    "atMs": 1798548240000,
+    "time": null,
+    "args": {
+      "target": "1F3JRMWudBaj48EhwcHDdpeuy2jwACNxjP",
+      "range": "200000000000:3fffffffffff",
+      "batch": "1024",
+      "jobs": "87040",
+      "maxbatch": "200",
+      "sections": "3",
+      "gpui": "0,1,2",
+      "ckptEvery": "30",
+      "checkpoint": ".",
+      "out": "found.txt",
+      "fresh": false,
+      "warmup": "",
+      "iters": "",
+      "verbose": false,
+      "powerLimit": true,
+      "powerGpui": "0,1,2",
+      "powerWatts": "489"
+    },
+    "enabled": false,
+    "lastRun": 1798548241659,
+    "lastResult": {
+      "ok": true,
+      "pid": 13708,
+      "at": 1798548241659
+    }
+  }
+]

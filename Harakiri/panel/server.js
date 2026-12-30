@@ -15,7 +15,11 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PANEL   = __dirname;
+// When the packaged Electron exe runs this file from inside app.asar, __dirname
+// points into resources\app.asar — HP_PANEL/HP_PUBLIC (set by main.cjs) redirect
+// data files to the exe's folder and static assets to the bundled copy.
+const PANEL   = process.env.HP_PANEL || __dirname;
+const PUBLIC  = process.env.HP_PUBLIC || path.join(__dirname, 'public');
 const EXE     = path.join(PANEL, 'harakiri_sweep.exe');
 const CFG_F   = path.join(PANEL, 'config.json');
 const STATE_F = path.join(PANEL, 'state.json');
@@ -70,6 +74,46 @@ async function applyPowerLimit() {
     });
   });
 }
+
+// ---------------- scheduler (cron-like sweep start) ----------------
+// job = { id, kind: 'once'|'daily', atMs?, time?: 'HH:MM', args: {...}, enabled, lastRun?, lastResult? }
+const SCHED_F = path.join(PANEL, 'schedules.json');
+let schedules = [];
+try { schedules = JSON.parse(fs.readFileSync(SCHED_F, 'utf8')); } catch {}
+function saveSchedules() { try { fs.writeFileSync(SCHED_F, JSON.stringify(schedules, null, 2)); } catch {} }
+
+let schedTimer = null;
+function schedTick() {
+  const now = Date.now();
+  for (const job of schedules) {
+    if (!job.enabled) continue;
+    let fireAt = null;
+    if (job.kind === 'once') {
+      // fire once when now passes atMs; skip if already fired (lastRun >= atMs)
+      if (job.atMs && now >= job.atMs && !(job.lastRun && job.lastRun >= job.atMs)) fireAt = job.atMs;
+    } else if (job.kind === 'daily' && job.time) {
+      // daily at HH:MM local — compute today's occurrence
+      const [hh, mm] = job.time.split(':').map(Number);
+      const d = new Date(now); d.setHours(hh, mm, 0, 0);
+      let occ = d.getTime();
+      if (occ <= now) occ += 864e5;                    // next occurrence is tomorrow
+      // fire when we've crossed today's occurrence and haven't run it yet
+      const todayOcc = occ - 864e5;
+      if (now >= todayOcc && !(job.lastRun && job.lastRun >= todayOcc)) fireAt = todayOcc;
+    }
+    if (fireAt !== null) {
+      job.lastRun = now;
+      saveSchedules();
+      pushLog('info', `[sched] firing job #${job.id} (${job.kind}${job.time ? ' @ ' + job.time : ''})`);
+      const r = startSweep(job.args || {});
+      job.lastResult = r.error ? { ok: false, error: r.error, at: now } : { ok: true, pid: r.pid, at: now };
+      if (job.kind === 'once') job.enabled = false;    // one-shot disables after firing
+      saveSchedules();
+      pushLog(r.error ? 'err' : 'found', `[sched] job #${job.id} ${r.error ? 'failed: ' + r.error : 'started pid=' + r.pid}`);
+    }
+  }
+}
+function schedStart() { if (schedTimer) clearInterval(schedTimer); schedTimer = setInterval(schedTick, 5000); schedTick(); }
 
 // ---------------- sweep process ----------------
 let proc = null;
@@ -341,7 +385,146 @@ app.post('/api/power', (req, res) => {
   });
 });
 
-app.use(express.static(path.join(PANEL, 'public'), {
+// ---------------- scheduler API ----------------
+app.get('/api/schedules', (_req, res) => {
+  const now = Date.now();
+  const enriched = schedules.map((j) => {
+    let nextAt = null;
+    if (j.enabled && j.kind === 'once' && j.atMs && !(j.lastRun && j.lastRun >= j.atMs)) nextAt = j.atMs;
+    else if (j.enabled && j.kind === 'daily' && j.time) {
+      const [hh, mm] = j.time.split(':').map(Number);
+      const d = new Date(now); d.setHours(hh, mm, 0, 0);
+      let occ = d.getTime();
+      if (occ <= now) occ += 864e5;
+      nextAt = occ;
+    }
+    return { ...j, nextAt };
+  });
+  res.json({ schedules: enriched, serverTime: now });
+});
+
+app.post('/api/schedules', (req, res) => {
+  const b = req.body || {};
+  // body: { kind: 'once'|'daily', atMs? | time?, args?: {...}, id? }
+  let job;
+  if (b.id !== undefined) {
+    job = schedules.find(j => j.id === b.id);
+    if (!job) return res.status(404).json({ error: 'no such schedule' });
+    if (b.kind) job.kind = b.kind;
+    if (b.atMs !== undefined) job.atMs = b.atMs;
+    if (b.time !== undefined) job.time = b.time;
+    if (b.args !== undefined) job.args = b.args;
+    if (b.enabled !== undefined) job.enabled = !!b.enabled;
+  } else {
+    const id = schedules.length ? Math.max(...schedules.map(j => j.id)) + 1 : 1;
+    job = { id, kind: b.kind || 'once', atMs: b.atMs ?? null, time: b.time ?? null,
+            args: b.args || {}, enabled: true, lastRun: null, lastResult: null };
+    // daily jobs: don't "catch up" on an occurrence that already passed today —
+    // mark it as run so the first fire is the next real occurrence.
+    if (job.kind === 'daily' && job.time) {
+      const [hh, mm] = job.time.split(':').map(Number);
+      const d = new Date(); d.setHours(hh, mm, 0, 0);
+      if (d.getTime() <= Date.now()) job.lastRun = d.getTime();
+    }
+    schedules.push(job);
+  }
+  saveSchedules();
+  pushLog('info', `[sched] job #${job.id} saved (${job.kind}${job.time ? ' @ ' + job.time : job.atMs ? ' @ ' + new Date(job.atMs).toLocaleString() : ''})`);
+  res.json({ ok: true, job });
+});
+
+app.post('/api/schedules/:id/toggle', (req, res) => {
+  const job = schedules.find(j => j.id === +req.params.id);
+  if (!job) return res.status(404).json({ error: 'no such schedule' });
+  job.enabled = !job.enabled;
+  saveSchedules();
+  pushLog('info', `[sched] job #${job.id} ${job.enabled ? 'enabled' : 'disabled'}`);
+  res.json({ ok: true, job });
+});
+
+app.post('/api/schedules/:id/run', (req, res) => {
+  const job = schedules.find(j => j.id === +req.params.id);
+  if (!job) return res.status(404).json({ error: 'no such schedule' });
+  pushLog('info', `[sched] manual run of job #${job.id}`);
+  const r = startSweep(job.args || {});
+  job.lastResult = r.error ? { ok: false, error: r.error, at: Date.now() } : { ok: true, pid: r.pid, at: Date.now() };
+  saveSchedules();
+  if (r.error) return res.status(409).json(r);
+  res.json(r);
+});
+
+app.delete('/api/schedules/:id', (req, res) => {
+  const idx = schedules.findIndex(j => j.id === +req.params.id);
+  if (idx < 0) return res.status(404).json({ error: 'no such schedule' });
+  const [job] = schedules.splice(idx, 1);
+  saveSchedules();
+  pushLog('info', `[sched] job #${job.id} deleted`);
+  res.json({ ok: true });
+});
+
+// ---------------- pack generator (puzzle-71 top region, configurable step) ----------------
+// Default mirrors pack.ps1: region [2^71 - 2^60, 2^71), step 2^50 → 1024 packs.
+// dir=asc : pack 0 at the region START (bottom), counting up.
+// dir=desc: pack 0 at the region END (top, closest to 2^71), counting down.
+const PACK_BASE    = 2n ** 71n - 2n ** 60n;
+const PACK_END     = 2n ** 71n;
+const REGION_SIZE  = 2n ** 60n;
+const DEFAULT_STEP = 2n ** 50n;
+const PACK_TARGET  = '1PWo3JeB9jrGwfHDNpdGK54CRas7fsVzXU';
+
+// Step size, keys per pack. Accepted forms (same rules as the panel UI):
+//   "50" / "2^50" / "2**50" → 2^50 keys (bare small numbers are powers of two)
+//   large decimal or 0x-hex → literal key count
+function parseStep(s) {
+  if (typeof s !== 'string') return null;
+  const t = s.trim();
+  if (!t) return null;
+  let m;
+  if ((m = t.match(/^2\s*\*{1,2}\s*(\d+)$/i))) return 2n ** BigInt(m[1]);
+  if (/^0x[0-9a-f]+$/i.test(t)) { try { const v = BigInt(t); return v > 0n ? v : null; } catch { return null; } }
+  if (/^\d+$/.test(t)) {
+    const n = Number(t);
+    if (Number.isSafeInteger(n) && n < 64) return 2n ** BigInt(n);   // exponent of two
+    try { const v = BigInt(t); return v > 0n ? v : null; } catch { return null; }
+  }
+  return null;
+}
+
+app.get('/api/packs', (req, res) => {
+  const dir = req.query.dir === 'desc' ? 'desc' : 'asc';
+  const step = parseStep(req.query.step) ?? DEFAULT_STEP;
+  const maxPack = REGION_SIZE / step + (REGION_SIZE % step > 0n ? 1n : 0n) - 1n;   // ceil(size/step)-1
+  const mkPack = (idx) => {
+    let start, count;
+    // NOTE: no Math.min/max here — this Node build throws on BigInt args.
+    if (dir === 'asc') {
+      start = PACK_BASE + step * BigInt(idx);
+      if (start >= PACK_END) return null;
+      const remaining = PACK_END - start;
+      count = remaining < step ? remaining : step;   // clamp the last partial pack
+    } else {
+      const end = PACK_END - step * BigInt(idx);
+      if (end <= PACK_BASE) return null;
+      const s2 = end - step;
+      start = s2 > PACK_BASE ? s2 : PACK_BASE;
+      count = end - start;
+    }
+    const range = start.toString(16).toUpperCase() + ':+' + count.toString();
+    return { order: idx, pack: idx, range,
+             cmd: `.\harakiri_sweep.exe --chunks --batch 1024 --jobs 87040 --range ${range} --target ${PACK_TARGET} --maxbatch 200 --sections 3 --gpui 0,1,2` };
+  };
+  // ?pack=N → just that one pack (the dashboard's "which pack" box)
+  if (req.query.pack !== undefined) {
+    const n = parseInt(req.query.pack, 10);
+    if (!Number.isInteger(n) || n < 0 || BigInt(n) > maxPack) return res.status(400).json({ error: `pack must be 0..${maxPack.toString()}` });
+    return res.json({ target: PACK_TARGET, stepDec: step.toString(), dir, maxPack: maxPack.toString(), count: 1, packs: [mkPack(n)] });
+  }
+  const packs = [];
+  for (let i = 0n; i <= maxPack; i++) { const p = mkPack(Number(i)); if (p) packs.push(p); }
+  res.json({ target: PACK_TARGET, stepDec: step.toString(), dir, maxPack: maxPack.toString(), count: packs.length, packs });
+});
+
+app.use(express.static(PUBLIC, {
   setHeaders(res, filePath) {
     // HTML must never be cached (so a rebuild is picked up on refresh);
     // hashed assets can be cached forever.
@@ -356,4 +539,15 @@ app.use(express.static(path.join(PANEL, 'public'), {
 app.listen(cfg.port, () => {
   console.log(`[harakiri-panel] listening on http://0.0.0.0:${cfg.port}  (user: ${cfg.username})`);
   console.log(`[harakiri-panel] exe: ${EXE}  exists=${fs.existsSync(EXE)}`);
+  schedStart();
 });
+
+// ---------------- launcher exe helper ----------------
+// When the panel is started by PanelLauncher.exe (or double-clicked), open the browser.
+// The bat/exe just needs to set PANEL_OPEN=1 or pass --open; we also auto-open when
+// launched from Explorer (no console redirect) as a convenience.
+const OPEN_FLAG = process.env.PANEL_OPEN === '1' || process.argv.includes('--open');
+if (OPEN_FLAG) {
+  const url = `http://localhost:${cfg.port}`;
+  setTimeout(() => { execFile('cmd.exe', ['/c', 'start', '', url], () => {}); }, 600);
+}
