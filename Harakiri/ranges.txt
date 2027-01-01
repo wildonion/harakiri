@@ -3,6 +3,15 @@
 > count from 0 means 1023 is the 1024th pack of 2**50 
 
 
+1014 ✅
+.\harakiri_sweep.exe --chunks --batch 1024 --jobs 87040 --range 7FFFD8000000000000:+1125899906842624 --target 1PWo3JeB9jrGwfHDNpdGK54CRas7fsVzXU --maxbatch 200 --sections 3 --gpui 0,1,2 --ckpt-every 30 --checkpoint C:\Users\Administrator\Desktop\wildonion\
+---------------------------------
+1013 ✅
+.\harakiri_sweep.exe --chunks --batch 1024 --jobs 87040 --range 7FFFD4000000000000:+1125899906842624 --target 1PWo3JeB9jrGwfHDNpdGK54CRas7fsVzXU --maxbatch 200 --sections 3 --gpui 0,1,2 --ckpt-every 30 --checkpoint C:\Users\Administrator\Desktop\wildonion\
+---------------------------------
+1018 ✅
+.\harakiri_sweep.exe --chunks --batch 1024 --jobs 87040 --range 7FFFE8000000000000:+1125899906842624 --target 1PWo3JeB9jrGwfHDNpdGK54CRas7fsVzXU --maxbatch 200 --sections 3 --gpui 0,1,2 --ckpt-every 30 --checkpoint C:\Users\Administrator\Desktop\wildonion\ 
+---------------------------------
 1017 ✅
 .\harakiri_sweep.exe --chunks --batch 1024 --jobs 87040 --range 7FFFE4000000000000:+1125899906842624 --target 1PWo3JeB9jrGwfHDNpdGK54CRas7fsVzXU --maxbatch 200 --sections 3 --gpui 0,1,2 --ckpt-every 30 --checkpoint C:\Users\Administrator\Desktop\wildonion\
 ---------------------------------
@@ -11,9 +20,6 @@
 ---------------------------------
 1015 ✅
 .\harakiri_sweep.exe --chunks --batch 1024 --jobs 87040 --range 7FFFDC000000000000:+1125899906842624 --target 1PWo3JeB9jrGwfHDNpdGK54CRas7fsVzXU --maxbatch 200 --sections 3 --gpui 0,1,2 --ckpt-every 30 --checkpoint C:\Users\Administrator\Desktop\wildonion\ 
----------------------------------
-1018 
-.\harakiri_sweep.exe --chunks --batch 1024 --jobs 87040 --range 7FFFE8000000000000:+1125899906842624 --target 1PWo3JeB9jrGwfHDNpdGK54CRas7fsVzXU --maxbatch 200 --sections 3 --gpui 0,1,2 --ckpt-every 30 --checkpoint C:\Users\Administrator\Desktop\wildonion\ 
 ---------------------------------
 1021 ✅
 .\harakiri_sweep.exe --chunks --batch 1024 --jobs 87040 --range 7FFFF4000000000000:+1125899906842624 --target 1PWo3JeB9jrGwfHDNpdGK54CRas7fsVzXU --maxbatch 200 --sections 3 --gpui 0,1,2 --ckpt-every 30 --checkpoint C:\Users\Administrator\Desktop\wildonion\ 
